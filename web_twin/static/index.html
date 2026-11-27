@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Hand Tremor Digital Twin — Engineering Prototype</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #070d19;
+      --panel: #0f172a;
+      --card: #162136;
+      --border: #253553;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      border: 1px solid transparent;
+    }
+    .badge-sim {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    .badge-hw {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    .badge-ws {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .disclaimer-bar {
+      background: #131c31;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 20px;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+    }
+    .disclaimer-bar strong { color: #fbbf24; }
+    main {
+      padding: 14px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+    .top-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.75fr) minmax(320px, 410px);
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 1020px) {
+      .top-grid { grid-template-columns: 1fr; }
+    }
+    .viewport-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 470px;
+      position: relative;
+    }
+    .viewport-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: rgba(22, 33, 54, 0.9);
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .viewport-toolbar span {
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .cam-buttons {
+      display: flex;
+      gap: 6px;
+    }
+    #canvas-container {
+      flex: 1;
+      min-height: 415px;
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #162440 0%, #070d19 75%);
+    }
+    .hud-overlay {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      background: rgba(7, 13, 25, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .hud-overlay strong { color: var(--text); }
+    .control-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      max-height: 560px;
+    }
+    .section-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .mode-btn, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn:hover, button:hover {
+      border-color: var(--accent);
+      background: #1d2d4a;
+    }
+    .mode-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+    .btn-success {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+    }
+    .field-header .val {
+      font-family: Consolas, monospace;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.8rem;
+    }
+    .preset-row, .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .preset-row button, .btn-row button { flex: 1; font-size: 0.74rem; padding: 6px 8px; }
+    .mode-section { display: none; }
+    .mode-section.active { display: block; }
+    .status-msg {
+      font-size: 0.76rem;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      min-height: 30px;
+    }
+    .status-msg.error {
+      border-color: rgba(244, 63, 94, 0.6);
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.1);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 1020px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 4px;
+      font-family: Consolas, monospace;
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .chart-legend {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      gap: 10px;
+    }
+    .chart-canvas {
+      width: 100%;
+      height: 155px;
+      display: block;
+      background: #091020;
+      border-radius: 6px;
+      border: 1px solid #1c2942;
+    }
+    hr.sep {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 4px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>3D Hand Tremor Digital Twin</h1>
+      <p>MPU9250 6-Axis IMU + MyoWare Hardware Envelope | Real-Time Kinematic &amp; Spectral Visualization</p>
+    </div>
+    <div class="badges">
+      <span id="provenance-badge" class="badge badge-sim">[SIMULATED / MANUAL — NOT CLINICAL]</span>
+      <span id="ws-badge" class="badge badge-ws">WS: Connecting...</span>
+    </div>
+  </header>
+
+  <div class="disclaimer-bar">
+    <strong>Engineering Prototype Notice:</strong>
+    <span id="disclaimer-text">
+      ENGINEERING PROTOTYPE ONLY — NOT A MEDICAL OR DIAGNOSTIC DEVICE. All detection flags, frequency-band categories, and intensity tiers are relative engineering signal-processing metrics and do NOT diagnose Parkinson's disease or any neurological condition.
+    </span>
+  </div>
+
+  <main>
+    <!-- Top Row: 3D Articulated Hand Viewport + Side Control Panel -->
+    <section class="top-grid">
+      <div class="viewport-card">
+        <div class="viewport-toolbar">
+          <span>Articulated 3D Forearm, Dorsal MPU9250 &amp; MyoWare Muscle Glow</span>
+          <div class="cam-buttons">
+            <button type="button" id="cam-perspective">Perspective</button>
+            <button type="button" id="cam-side">Side (Flexion)</button>
+            <button type="button" id="cam-top">Top (Yaw/Roll)</button>
+          </div>
+        </div>
+        <div id="canvas-container">
+          <div class="hud-overlay">
+            Pitch: <strong id="hud-pitch">0.0°</strong> |
+            Roll: <strong id="hud-roll">0.0°</strong> |
+            Yaw: <strong id="hud-yaw">0.0°</strong> |
+            EMG Glow: <strong id="hud-emg">0.00 V</strong>
+          </div>
+        </div>
+      </div>
+
+      <aside class="control-panel">
+        <div>
+          <div class="section-title">Input Mode</div>
+          <div class="mode-tabs">
+            <button type="button" class="mode-btn active" data-mode="manual">Manual Intervention</button>
+            <button type="button" class="mode-btn" data-mode="hardware_serial">Live ESP32 (Serial)</button>
+            <button type="button" class="mode-btn" data-mode="simulated_stream">Simulated Stream</button>
+            <button type="button" class="mode-btn" data-mode="csv_replay">Saved CSV Replay</button>
+          </div>
+        </div>
+
+        <!-- Mode 1: Manual Intervention -->
+        <div id="panel-manual" class="mode-section active">
+          <div class="section-title">Manual Kinematic Controls</div>
+          <div class="preset-row" style="margin-bottom:10px;">
+            <button type="button" data-preset="resting5">5 Hz Rest</button>
+            <button type="button" data-preset="postural85">8.5 Hz Mild</button>
+            <button type="button" data-preset="pillroll">Pill-Roll</button>
+            <button type="button" data-preset="calm">Calm</button>
+          </div>
+
+          <div class="field">
+            <div class="field-header"><span>Tremor Frequency</span><span class="val" id="val-freq">5.0 Hz</span></div>
+            <input type="range" id="in-freq" min="0" max="12" step="0.5" value="5.0" />
+          </div>
+          <div class="field">
+            <div class="field-header"><span>Accel Amplitude</span><span class="val" id="val-amp">0.16 g</span></div>
+            <input type="range" id="in-amp" min="0" max="0.50" step="0.02" value="0.16" />
+          </div>
+          <div class="field">
+            <div class="field-header"><span>Anatomical Pattern</span></div>
+            <select id="in-pattern">
+              <option value="flexion_extension">Flexion–Extension (Pitch)</option>
+              <option value="pill_rolling">Pill-Rolling (Pronation + Thumb/Index)</option>
+              <option value="mixed_3d">Mixed 3D Oscillation</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-header"><span>MyoWare EMG Burst</span><span class="val" id="val-emg">0.65 V</span></div>
+            <input type="range" id="in-emg" min="0" max="2.5" step="0.05" value="0.65" />
+          </div>
+          <div class="field">
+            <div class="field-header"><span>EMG Electromechanical Lead</span><span class="val" id="val-lead">+30 ms</span></div>
+            <input type="range" id="in-lead" min="-80" max="80" step="5" value="30" />
+          </div>
+          <div class="field">
+            <div class="field-header"><span>Sensor Noise Std</span><span class="val" id="val-noise">0.015 g</span></div>
+            <input type="range" id="in-noise" min="0" max="0.10" step="0.005" value="0.015" />
+          </div>
+        </div>
+
+        <!-- Mode 2: Hardware ESP32 Serial -->
+        <div id="panel-hardware_serial" class="mode-section">
+          <div class="section-title">ESP32 USB / UART Serial</div>
+          <div class="field">
+            <div class="field-header"><span>Windows COM Port</span><span class="val" id="val-baud">230400 baud</span></div>
+            <select id="hw-port-select"></select>
+          </div>
+          <div class="field">
+            <div class="field-header"><span>Manual COM Port Override (optional)</span></div>
+            <input type="text" id="hw-port-manual" placeholder="e.g. COM3" />
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btn-refresh-ports">Refresh Ports</button>
+            <button type="button" id="btn-hw-connect" class="btn-primary">Connect ESP32</button>
+            <button type="button" id="btn-hw-disconnect" class="btn-danger">Disconnect</button>
+          </div>
+        </div>
+
+        <!-- Mode 3: Simulated Live ESP32 Stream -->
+        <div id="panel-simulated_stream" class="mode-section">
+          <div class="section-title">Simulated 200 Hz Live Stream</div>
+          <div class="field">
+            <div class="field-header"><span>Stream Frequency</span><span class="val" id="val-sim-freq">5.0 Hz</span></div>
+            <input type="range" id="in-sim-freq" min="0" max="12" step="0.5" value="5.0" />
+          </div>
+          <div class="field">
+            <div class="field-header"><span>Stream Accel Amp</span><span class="val" id="val-sim-amp">0.16 g</span></div>
+            <input type="range" id="in-sim-amp" min="0.02" max="0.40" step="0.02" value="0.16" />
+          </div>
+          <div class="field" style="flex-direction:row;align-items:center;gap:8px;">
+            <input type="checkbox" id="in-sim-emg" checked />
+            <label for="in-sim-emg" style="font-size:0.8rem;">Include Simulated MyoWare EMG Envelope</label>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btn-sim-start" class="btn-primary">Start Simulated Stream</button>
+            <button type="button" id="btn-sim-stop" class="btn-danger">Stop Stream</button>
+          </div>
+        </div>
+
+        <!-- Mode 4: Saved CSV Recording Replay -->
+        <div id="panel-csv_replay" class="mode-section">
+          <div class="section-title">Saved Recording Replay (data/raw &amp; data/simulated)</div>
+          <div class="field">
+            <div class="field-header"><span>Select Recording</span></div>
+            <select id="csv-select"></select>
+          </div>
+          <div class="field" style="flex-direction:row;align-items:center;gap:8px;">
+            <input type="checkbox" id="csv-loop" checked />
+            <label for="csv-loop" style="font-size:0.8rem;">Loop Playback</label>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btn-csv-load" class="btn-primary">Load &amp; Play</button>
+            <button type="button" id="btn-csv-toggle">Pause</button>
+            <button type="button" id="btn-csv-refresh">Refresh List</button>
+          </div>
+        </div>
+
+        <!-- Live Recording Capture Section (for Hardware / Simulated Stream) -->
+        <hr class="sep" />
+        <div>
+          <div class="section-title">Live Stream Recording (RAW_ / SIM_)</div>
+          <div class="field">
+            <input type="text" id="rec-name" value="twin_capture" placeholder="Session name slug" />
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btn-rec-start" class="btn-success">Start Rec</button>
+            <button type="button" id="btn-rec-stop" class="btn-danger">Stop Rec</button>
+            <button type="button" id="btn-rec-save" class="btn-primary">Save CSV</button>
+          </div>
+        </div>
+
+        <div id="status-msg" class="status-msg">Ready in Manual Intervention mode (5.0 Hz Flexion–Extension).</div>
+      </aside>
+    </section>
+
+    <!-- Live Engineering KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Dominant Freq</div>
+        <div class="kpi-value" id="kpi-freq">0.00 Hz</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Accel 3D RMS</div>
+        <div class="kpi-value" id="kpi-acc-rms">0.000 g</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Gyro 3D RMS</div>
+        <div class="kpi-value" id="kpi-gyro-rms">0.0 °/s</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">MyoWare EMG</div>
+        <div class="kpi-value" id="kpi-emg">0.00 V</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Eng. Intensity</div>
+        <div class="kpi-value" id="kpi-tier">None</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Source</div>
+        <div class="kpi-value" id="kpi-source" style="font-size:1.0rem;">manual</div>
+      </div>
+    </section>
+
+    <!-- Synchronized Live Scrolling Graphs -->
+    <section class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-head">
+          <span>Accelerometer X, Y, Z (g)</span>
+          <div class="chart-legend">
+            <span style="color:#38bdf8;">■ ax</span>
+            <span style="color:#f59e0b;">■ ay</span>
+            <span style="color:#10b981;">■ az</span>
+          </div>
+        </div>
+        <canvas id="chart-accel" class="chart-canvas" width="560" height="155"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <span>Gyroscope X, Y, Z (deg/s)</span>
+          <div class="chart-legend">
+            <span style="color:#38bdf8;">■ gx</span>
+            <span style="color:#f59e0b;">■ gy</span>
+            <span style="color:#a78bfa;">■ gz</span>
+          </div>
+        </div>
+        <canvas id="chart-gyro" class="chart-canvas" width="560" height="155"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <span>MyoWare EMG Envelope (0.0–3.3 V)</span>
+          <div class="chart-legend">
+            <span style="color:#10b981;">■ emg_v</span>
+            <span style="color:#f43f5e;">-- 3.25 V sat</span>
+          </div>
+        </div>
+        <canvas id="chart-emg" class="chart-canvas" width="560" height="155"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <span>Orientation-Invariant 3D Frequency Spectrum (0–20 Hz)</span>
+          <div class="chart-legend">
+            <span style="color:#38bdf8;">■ Summed 3D PSD</span>
+            <span style="color:#f59e0b;">▮ 3–12 Hz Tremor Band</span>
+          </div>
+        </div>
+        <canvas id="chart-fft" class="chart-canvas" width="560" height="155"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/static/hand_twin.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging / build outputs
+build/
+dist/
+*.egg-info/
+
+# IDE & editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local environment secrets
+.env
+.env.local
+
+# Keep data and report directory structure, ignore generated session captures & outputs
+# (Remove these ignores selectively if you intentionally commit benchmark demo files)
+data/raw/*.csv
+data/raw/*.meta.json
+data/processed/*.csv
+data/processed/*.json
+data/simulated/*.csv
+data/simulated/*.meta.json
+reports/*.png
+reports/*.html
+reports/*.md
+reports/*.json
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/simulated/.gitkeep
+!reports/.gitkeep

@@ -1,0 +1,92 @@
+project:
+  name: "Tremor Monitoring and Analysis System"
+  version: "0.1.0"
+
+hardware:
+  imu_model: "MPU9250"
+  emg_model: "MyoWare_Envelope"
+  emg_enabled: false             # Set to true once MyoWare channel is wired and streaming
+  magnetometer_enabled: false    # Set to true if 9-axis magnetometer is added later
+  target_sampling_rate_hz: 200.0
+  sampling_rate_verified: false  # Becomes true once verified against real ESP32 timestamps
+  expected_interval_ms: 5.0
+
+serial:
+  port: "COM3"                   # Update in Windows Device Manager once ESP32 is connected
+  baud_rate: 230400              # 230400 avoids packet drops at 200 Hz CSV streaming
+  timeout_seconds: 1.0
+
+schema:
+  timestamp_column: "timestamp_ms"
+  required_imu_columns:
+    - "ax_g"
+    - "ay_g"
+    - "az_g"
+    - "gx_dps"
+    - "gy_dps"
+    - "gz_dps"
+  optional_emg_columns:
+    - "emg_v"
+  optional_mag_columns:
+    - "mx_ut"
+    - "my_ut"
+    - "mz_ut"
+
+paths:
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
+  simulated_data_dir: "data/simulated"
+  reports_dir: "reports"
+
+preprocessing:
+  imu:
+    bandpass_low_hz: 1.5
+    bandpass_high_hz: 20.0
+    filter_order: 4
+    detrend_before_filter: true
+  emg:
+    adc_min_v: 0.0
+    adc_max_v: 3.3
+    saturation_margin_v: 0.05
+    envelope_smooth_cutoff_hz: 15.0
+    tremor_mod_low_hz: 1.5
+    tremor_mod_high_hz: 20.0
+    filter_order: 4
+    baseline_percentile: 10.0
+    normalization_percentile: 95.0
+    flatline_std_threshold_v: 0.005
+
+features:
+  window_sec: 4.0
+  overlap_ratio: 0.5
+  tremor_band_low_hz: 3.0
+  tremor_band_high_hz: 12.0
+  analysis_band_low_hz: 1.5
+  analysis_band_high_hz: 20.0
+
+analysis:
+  detection:
+    min_accel_rms_g: 0.03
+    min_gyro_rms_dps: 4.0
+    min_tremor_power_ratio: 0.60
+    max_spectral_entropy: 0.75
+    min_emg_mav_v: 0.08
+    min_emg_mod_power_ratio: 0.60
+    min_emg_var_v2: 0.005
+    min_session_persistence_ratio: 0.50
+  frequency_bands:
+    low_freq_band_hz: [3.0, 6.0]
+    high_freq_band_hz: [6.0, 12.0]
+  intensity:
+    accel_reference_g: 0.25
+    gyro_reference_dps: 40.0
+    mild_threshold: 0.15
+    moderate_threshold: 0.45
+    high_threshold: 0.85
+
+fusion:
+  max_freq_mismatch_hz: 0.75
+  max_lag_ms: 150.0
+  min_cross_corr: 0.40
+  min_coupling_score: 0.60
+  imu_reference_modality: "accel"
